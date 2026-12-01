@@ -3,9 +3,9 @@
  * idempotent: each step checks what already exists before it writes.
  * Skips quietly without DATABASE_URL or QUICK_SIGNIN_PASSWORD.
  */
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray, like } from "drizzle-orm";
 import { db } from "../src/db/client";
-import { member, organization, user } from "../src/db/schema";
+import { conversations, gaps, member, messages, organization, user } from "../src/db/schema";
 import { auth } from "../src/lib/auth";
 import { ensureOrgDefaults } from "../src/lib/org-defaults";
 import { seedActivity } from "./seed-activity";
@@ -25,6 +25,20 @@ async function ensureUser(name: string, email: string, password: string) {
   if (found[0]) return found[0].id;
   const res = await auth.api.signUpEmail({ body: { name, email, password } });
   return res.user.id;
+}
+
+/** Conversations whose answer failed while the search service was being set up are not history. */
+async function removeFailedRuns(orgId: string) {
+  const failed = await db
+    .select({ id: messages.conversationId })
+    .from(messages)
+    .where(and(eq(messages.orgId, orgId), like(messages.text, "Something went wrong while searching%")));
+  if (failed.length) {
+    await db.delete(conversations).where(and(eq(conversations.orgId, orgId), inArray(conversations.id, failed.map((f) => f.id))));
+    console.log(`[seed] removed ${failed.length} failed conversations`);
+  }
+  // Gap labels written before labels kept proper nouns capitalised.
+  await db.update(gaps).set({ topic: "Parking Kingston" }).where(and(eq(gaps.orgId, orgId), eq(gaps.topic, "Parking kingston")));
 }
 
 export async function seedWorkspace(): Promise<string | null> {
@@ -67,6 +81,7 @@ export async function seedWorkspace(): Promise<string | null> {
   await ensureOrgDefaults(org.id, "Riverside Physio");
   await seedKnowledgeBase(org.id, ids[SEED_TEAM[1].email]);
   await seedActivity(org.id);
+  await removeFailedRuns(org.id);
   console.log("[seed] workspace ready:", SEED_ORG.name, `(${SEED_TEAM.length} members)`);
   return org.id;
 }
