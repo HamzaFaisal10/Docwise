@@ -8,6 +8,7 @@ import { db } from "../src/db/client";
 import { member, organization, user } from "../src/db/schema";
 import { auth } from "../src/lib/auth";
 import { ensureOrgDefaults } from "../src/lib/org-defaults";
+import { seedKnowledgeBase } from "./seed-kb";
 
 export const SEED_ORG = { name: "Riverside Physio Group", slug: "riverside-physio" };
 
@@ -63,6 +64,7 @@ export async function seedWorkspace(): Promise<string | null> {
   }
 
   await ensureOrgDefaults(org.id, "Riverside Physio");
+  await seedKnowledgeBase(org.id, ids[SEED_TEAM[1].email]);
   console.log("[seed] workspace ready:", SEED_ORG.name, `(${SEED_TEAM.length} members)`);
   return org.id;
 }
