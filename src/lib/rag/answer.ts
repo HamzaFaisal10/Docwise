@@ -55,6 +55,13 @@ const SYNONYMS: Record<string, string[]> = {
   open: ["opening"],
   late: ["less than 24 hours"],
   insur: ["insurer", "insurance"],
+  discount: ["concession", "% off"],
+  someone: ["companion", "family member", "friend"],
+  day: ["24 hours"],
+  video: ["online"],
+  dress: ["uniform", "wear"],
+  quickly: ["within", "working days"],
+  respond: ["response", "acknowledge"],
 };
 
 type Term = { term: string; alts: string[] };
@@ -66,7 +73,10 @@ export function expandQuery(question: string): string {
 }
 
 function questionTerms(question: string): Term[] {
-  const ignore = new Set(["much", "many", "patient", "clinic", "need", "tell", "know", "please", "apply", "does", "allowed"]);
+  const ignore = new Set([
+    "much", "many", "patient", "clinic", "need", "tell", "know", "please", "apply", "does", "allowed", "use", "get", "offer",
+    "happen", "before", "after", "appointment", "give", "take", "work", "have", "make", "like", "want", "still", "ever", "really",
+  ]);
   const words = [...new Set(contentWords(question).map(stem).filter((w) => !ignore.has(w)))];
   return words.map((w) => ({ term: w, alts: SYNONYMS[w] ?? [] }));
 }
@@ -111,6 +121,9 @@ export async function composeExtractive(question: string, queryVector: number[],
 
   const terms = questionTerms(question);
   const top = results.slice(0, 4);
+  // How much of the question each passage covers, reading its document title and section heading too.
+  const chunkCov = new Map(top.map((r) => [r.chunkId, coverage(terms, `${r.title}. ${r.heading}. ${r.text}`)]));
+  const bestChunkCov = Math.max(...chunkCov.values());
   const maxChunkSim = Math.max(...top.map((r) => r.similarity));
   const candidates = top.flatMap((r, rank) =>
     splitSentences(r.text).map((s, idx) => ({ s, idx, rank, chunk: r, ctx: r.heading ? `${r.heading}. ${s}` : s })),
@@ -121,19 +134,21 @@ export async function composeExtractive(question: string, queryVector: number[],
     const sim = cosine(queryVector, vectors[i]);
     const cov = coverage(terms, c.ctx);
     const chunkRel = maxChunkSim ? c.chunk.similarity / maxChunkSim : 0;
-    return { ...c, vec: vectors[i], sim, cov, score: 0.45 * sim + 0.35 * cov + 0.2 * chunkRel };
+    const cc = chunkCov.get(c.chunk.chunkId) ?? 0;
+    return { ...c, vec: vectors[i], sim, cov, cc, score: 0.4 * sim + 0.25 * cov + 0.15 * chunkRel + 0.2 * cc };
   });
   scored.sort((a, b) => b.score - a.score);
   const best = scored[0];
 
-  // Answerability: the best sentence must cover the question's key terms, or match its meaning very closely.
-  if (!(best.cov >= 0.6 || best.sim >= 0.66)) return notFoundAnswer();
+  // Answerability: one passage (with its title and heading) must cover most of the question's key
+  // terms, or a sentence must match its meaning very closely. Otherwise: not found, not a guess.
+  if (!(bestChunkCov >= 0.6 || best.sim >= 0.72)) return notFoundAnswer();
 
   const perChunk = new Map<string, number>();
   const picked: typeof scored = [];
   for (const c of scored) {
     if (picked.length >= 4) break;
-    if (c.score < best.score - 0.1 || c.cov === 0) continue;
+    if (c.score < best.score - 0.1 || c.cov === 0 || c.cc < 0.5) continue;
     const used = perChunk.get(c.chunk.chunkId) ?? 0;
     if (used >= 2) continue;
     if (picked.some((p) => cosine(p.vec, c.vec) > 0.86)) continue;
