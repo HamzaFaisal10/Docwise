@@ -93,7 +93,7 @@ export async function loadConversation(orgId: string, conversationId: string, us
   }
 
   // Related sections: other headings in the documents this conversation cited.
-  const docIds = [...new Set(cited.map((c) => c.documentId))].slice(0, 2);
+  const docIds = [...new Set(cited.map((c) => c.documentId))].slice(0, 1);
   const citedHeadings = new Set(cited.map((c) => c.heading));
   const related = docIds.length
     ? (
