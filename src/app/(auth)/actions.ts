@@ -30,7 +30,7 @@ export async function signIn(_: FormState, form: FormData): Promise<FormState> {
   redirect(safeNext(form.get("next")));
 }
 
-export const QUICK_ACCOUNTS = {
+const QUICK_ACCOUNTS = {
   admin: "sarah.okafor@riversidephysio.co.uk",
   staff: "james.patel@riversidephysio.co.uk",
 } as const;
