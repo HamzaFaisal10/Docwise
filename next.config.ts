@@ -8,15 +8,19 @@ const nextConfig: NextConfig = {
     "onnxruntime-node",
     "sharp",
   ],
-  // The embedding model ships with the app and runs inside the server functions.
-  outputFileTracingIncludes: {
-    "/**": [
-      "./models/**/*",
-      "./node_modules/onnxruntime-node/{package.json,dist/**/*,lib/**/*}",
-      "./node_modules/onnxruntime-common/**/*",
-      "./node_modules/onnxruntime-node/bin/napi-v*/linux/x64/*",
-    ],
-  },
+  // The embedding model ships with the app and runs inside the server functions that
+  // embed text. Other pages stay small so they start quickly.
+  outputFileTracingIncludes: Object.fromEntries(
+    ["/ask", "/ask/[id]", "/api/documents", "/api/widget/[key]/message", "/evals", "/settings"].map((route) => [
+      route,
+      [
+        "./models/**/*",
+        "./node_modules/onnxruntime-node/{package.json,dist/**/*,lib/**/*}",
+        "./node_modules/onnxruntime-common/**/*",
+        "./node_modules/onnxruntime-node/bin/napi-v*/linux/x64/*",
+      ],
+    ]),
+  ),
   // Keep functions small: Linux x64 runtime only, and no browser/WASM or local-dev database builds.
   outputFileTracingExcludes: {
     "/**": [
