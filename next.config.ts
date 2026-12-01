@@ -13,6 +13,7 @@ const nextConfig: NextConfig = {
     "/**": [
       "./models/**/*",
       "./node_modules/onnxruntime-node/{package.json,dist/**/*,lib/**/*}",
+      "./node_modules/onnxruntime-common/**/*",
       "./node_modules/onnxruntime-node/bin/napi-v*/linux/x64/*",
     ],
   },
