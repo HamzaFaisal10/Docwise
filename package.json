@@ -25,6 +25,7 @@
     "lucide-react": "^1.84.0",
     "mammoth": "^1.13.0",
     "next": "16.4.6",
+    "onnxruntime-node": "1.30.0",
     "pg": "^8.23.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
