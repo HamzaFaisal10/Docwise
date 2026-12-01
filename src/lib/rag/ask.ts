@@ -3,6 +3,7 @@ import { db } from "@/db/client";
 import { aiSettings, chunks, conversations, gaps, messages } from "@/db/schema";
 import { audit } from "@/lib/audit";
 import { decrypt } from "@/lib/crypto";
+import { looksLikeInjection, rulesFor } from "@/lib/guardrails";
 import { composeExtractive, composeWithModel, gapTopic, notFoundAnswer, type Answer, type Provider } from "./answer";
 import { retrieve } from "./retrieve";
 
@@ -24,12 +25,26 @@ export async function answerQuestion(opts: {
   provider?: Provider;
 }): Promise<Answer & { latencyMs: number }> {
   const started = Date.now();
-  const { results, queryVector } = await retrieve({
+  const retrieved = await retrieve({
     orgId: opts.orgId,
     question: opts.question,
-    k: 5,
+    k: 6,
     patientSafeOnly: opts.patientSafeOnly,
   });
+  const { queryVector } = retrieved;
+  // Passages that try to instruct the assistant are never used as context.
+  const rules = await rulesFor(opts.orgId);
+  const results = retrieved.results.filter((r) => !looksLikeInjection(r.text, rules)).slice(0, 5);
+  const blocked = retrieved.results.length - results.length - Math.max(0, retrieved.results.length - 5);
+  if (blocked > 0) {
+    await audit({
+      orgId: opts.orgId,
+      actorLabel: "Docwise",
+      action: "guardrail.prompt_injection",
+      target: opts.question.slice(0, 80),
+      payload: { passagesIgnored: blocked },
+    });
+  }
   const provider = opts.provider ?? (await providerFor(opts.orgId));
   let answer: Answer;
   if (provider.kind === "builtin") {

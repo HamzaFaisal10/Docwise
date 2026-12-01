@@ -105,3 +105,39 @@ export async function signOut() {
   await auth.api.signOut({ headers: await headers() });
   redirect("/login");
 }
+
+export async function acceptInvite(id: string, _: FormState, form: FormData): Promise<FormState> {
+  const { invitation } = await import("@/db/schema");
+  const [inv] = await db.select().from(invitation).where(eq(invitation.id, id)).limit(1);
+  if (!inv || inv.status !== "pending" || inv.expiresAt < new Date()) return { error: "This invite link has expired." };
+  const password = String(form.get("password") ?? "");
+  const name = String(form.get("name") ?? "").trim();
+  const existing = await db.select({ id: user.id }).from(user).where(eq(user.email, inv.email)).limit(1);
+  let userId = existing[0]?.id;
+  try {
+    if (userId) {
+      await auth.api.signInEmail({ body: { email: inv.email, password }, headers: await headers() });
+    } else {
+      if (!name) return { error: "Enter your name." };
+      if (password.length < 8) return { error: "Use a password of at least 8 characters." };
+      const res = await auth.api.signUpEmail({ body: { name, email: inv.email, password }, headers: await headers() });
+      userId = res.user.id;
+    }
+  } catch (err) {
+    if (err instanceof APIError) return { error: userId ? "That password doesn’t match this account." : err.message };
+    throw err;
+  }
+  const already = await db.select({ id: member.id }).from(member).where(eq(member.userId, userId!)).limit(1);
+  if (!already[0]) {
+    await db.insert(member).values({
+      id: crypto.randomUUID(),
+      organizationId: inv.organizationId,
+      userId: userId!,
+      role: inv.role === "admin" ? "admin" : "member",
+      createdAt: new Date(),
+    });
+  }
+  await db.update(invitation).set({ status: "accepted" }).where(eq(invitation.id, id));
+  await audit({ orgId: inv.organizationId, actorId: userId, actorLabel: name || inv.email, action: "member.joined", target: inv.email });
+  redirect("/home");
+}
