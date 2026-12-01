@@ -88,7 +88,8 @@ export async function askInConversation(opts: {
   let answer: Awaited<ReturnType<typeof answerQuestion>>;
   try {
     answer = await answerQuestion({ orgId: opts.orgId, question });
-  } catch {
+  } catch (err) {
+    console.error("[ask] answer failed", err);
     answer = { ...notFoundAnswer(), text: "Something went wrong while searching. Please try again.", latencyMs: 0 };
   }
 

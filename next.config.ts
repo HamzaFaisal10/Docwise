@@ -12,8 +12,8 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/**": [
       "./models/**/*",
-      "./node_modules/.pnpm/onnxruntime-node@*/node_modules/onnxruntime-node/{package.json,dist/**/*,lib/**/*}",
-      "./node_modules/.pnpm/onnxruntime-node@*/node_modules/onnxruntime-node/bin/napi-v*/linux/x64/*",
+      "./node_modules/onnxruntime-node/{package.json,dist/**/*,lib/**/*}",
+      "./node_modules/onnxruntime-node/bin/napi-v*/linux/x64/*",
     ],
   },
   // Keep functions small: Linux x64 runtime only, and no browser/WASM or local-dev database builds.
@@ -25,6 +25,15 @@ const nextConfig: NextConfig = {
       "**/onnxruntime-web/**",
       "**/@electric-sql/**",
     ],
+  },
+  // Tailwind CSS v4 through Turbopack (set up by create-next-app).
+  turbopack: {
+    rules: {
+      "*.css": {
+        loaders: ["@tailwindcss/turbopack"],
+        as: "*.css",
+      },
+    },
   },
 };
 

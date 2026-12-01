@@ -44,6 +44,9 @@ importers:
       next:
         specifier: 16.4.6
         version: 16.4.6(@babel/core@7.29.13)(@types/node@20.19.43)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      onnxruntime-node:
+        specifier: 1.30.0
+        version: 1.30.0
       pg:
         specifier: ^8.23.1
         version: 8.23.1
