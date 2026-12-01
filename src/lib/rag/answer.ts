@@ -247,11 +247,13 @@ export async function composeWithModel(
   };
 }
 
-/** A short label for an unanswered question, used to group gaps ("Parking kingston"). */
+/** A short label for an unanswered question, used to group gaps ("Parking Kingston clinic"). */
 export function gapTopic(question: string): string {
-  const words = contentWords(question).filter(
-    (w) => !["much", "cost", "need", "get", "tell", "know", "please", "there", "clinic", "patient"].includes(w),
-  );
-  const label = words.slice(0, 4).join(" ");
-  return label ? label.charAt(0).toUpperCase() + label.slice(1) : question.slice(0, 40);
+  const skip = new Set(["much", "cost", "need", "get", "tell", "know", "please", "there", "clinic", "patient"]);
+  const words = (question.match(/[A-Za-z0-9£%]+/g) ?? []).filter((w) => {
+    const l = w.toLowerCase();
+    return l.length > 2 && !STOP.has(l) && !skip.has(l);
+  });
+  const label = words.slice(0, 4).map((w, i) => (i === 0 ? w.charAt(0).toUpperCase() + w.slice(1) : /^[A-Z]/.test(w) ? w : w.toLowerCase())).join(" ");
+  return label || question.slice(0, 40);
 }
